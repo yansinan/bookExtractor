@@ -53,8 +53,38 @@
         </div>
       </div>
     </div>
+
+    <div class="row control camera">
+      <div class="col-6">
+        <div class="card">
+          <div class="card-header">Camera</div>
+          <div class="card-block text-center">
+            <video class="video " width="640" height="456" src=""></video>
+          </div>
+          <div class="card-footer text-muted">
+            <div class="form-check form-switch">
+              <input class="form-check-input" type="checkbox" id="switchCamera"/>
+              <label class="form-check-label" for="flexSwitchCheckDefault">Camera</label>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="col-6">
+        <div class="card">
+          <div class="card-header">Result</div>
+          <div class="card-block text-center">
+            <canvas id="canvasCamera" width="640" height="456"></canvas>
+          </div>
+          <div class="card-footer text-muted">
+            <button type="button" id="bnCapture" class="btn btn-primary">开始提取</button>
+            <button type="button" id="bnSave" class="btn btn-primary">保存</button>  
+          </div>
+        </div> 
+      </div>
+    </div>
   </div>
   <script>
+    // 识别：
     function loadImageToCanvas(url, cavansId) {
       let canvas = document.getElementById(cavansId);
       let ctx = canvas.getContext('2d');
@@ -77,16 +107,20 @@
       }
     }, false);
 
-
-    const btnEle = document.getElementById("start-extract-button")
-    btnEle.onclick = function () {
-      this.disabled = true;
+    // cv识别，并输出
+    function cvExtract(strCanvasId){
       try {
-        let sourceMat = cv.imread("canvasInput");
+        let sourceMat = cv.imread(strCanvasId);
         itemExtract(sourceMat, "canvasOutput");
       } catch (error) {
         console.error(error)
       }
+
+    }
+    const btnEle = document.getElementById("start-extract-button")
+    btnEle.onclick = function () {
+      this.disabled = true;
+      cvExtract("canvasInput")
       this.disabled = false;
     };
 
@@ -98,6 +132,93 @@
     function onOpenCvReady() {
       btnEle.disabled = false
     }
+  </script>
+  <script>
+    // 开摄像头
+    var buffer;
+    // 宽高
+    let wCamera=640;
+    let hCamera=456;
+        var $video = document.querySelector(".camera .video");
+
+        window.navigator.getUserMedia = navigator.getUserMedia || navigator.webKitGetUserMedia || navigator.mozGetUserMedia || navigator.msGetUserMedia;
+        
+        // 开关摄像头
+        window.switchCamera.addEventListener("change",eSwitchCamera);
+        function eSwitchCamera(e){
+          e=e || window.event;
+          let isOpen=e.target.checked;
+          if(isOpen)invokingCamera();
+          else closeCamera();
+        }
+        // 截图&拍照
+        window.bnCapture.addEventListener("click",eCapture);
+        // 拍照&识别
+        function eCapture(e){
+          screenShot();
+          cvExtract("canvasCamera")
+        }
+
+        function invokingCamera(){
+            if(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia){
+              console.log("from mediaDevices.getUserMedia 支持");
+                navigator.mediaDevices.getUserMedia({
+                    'audio':false,
+                    'video':{ 'facingMode': "user" }
+                })
+                .then(function(mediaStream) {console.log("from mediaDevices Camera获取成功");getVideoStream(mediaStream)})
+                .catch(function(error) { console.error(error) })
+            }else if(navigator.getUserMedia){
+                console.log("from navigator Camera获取成功");
+                navigator.getUserMedia({
+                    'video':true,
+                    'audio':false
+                },getVideoStream,getFail)
+            }else{
+                console.error('不支持摄像头调用！');
+            }
+        }
+        //调用成功
+        function getVideoStream(stream){
+            buffer = stream;
+            // if($video.mozSrcObject !== undefined){
+            //     $video.mozSrcObject = buffer;
+            // }else{
+              $video.srcObject = stream;
+              $video.onloadedmetadata = function(e) {
+                $video.play();
+              };
+            // }
+        }
+        function getFail(){
+          console.error('摄像头调用失败');
+        }
+
+        function closeCamera(){
+            buffer&&buffer.getTracks()[0].stop();//关闭摄像头
+        }        
+        window.requestAnimFrame = (function(){
+          return  window.requestAnimationFrame       ||
+                  window.webkitRequestAnimationFrame ||
+                  window.mozRequestAnimationFrame    ||
+                  function( callback ){
+                    window.setTimeout(callback, 1000 / 60);
+                  };
+        })();
+        function screenShot(){
+            var canvas = document.querySelector('.camera canvas');
+            canvas.width=wCamera,canvas.height = hCamera;
+            // document.querySelector(".wrap").appendChild(canvas);
+            var ctx =  canvas.getContext('2d');
+            ctx.drawImage($video,0,0,wCamera,hCamera);
+            // setInterval(function(){
+            //     ctx.drawImage(oCapture,0,0,320,hCamera);
+            //     ctx.font = "30px sans-serif";
+            //     ctx.fillStyle = "blue";
+            //     ctx.fillText("请眨眼", 50, 50);
+            // },13)
+        }
+    
   </script>
   <script src="./js/item-extract.js"></script>
   <script async src='./js/opencv.js' onload="onOpenCvReady();"></script>
